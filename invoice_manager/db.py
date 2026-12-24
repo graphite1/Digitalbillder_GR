@@ -167,6 +167,9 @@ CREATE TABLE IF NOT EXISTS invoice_allocations (
     FOREIGN KEY(work_type_code_id) REFERENCES work_type_codes(id)
 );
 
+CREATE INDEX IF NOT EXISTS idx_allocations_invoice_sort
+ON invoice_allocations(invoice_id, sort_order);
+
 CREATE TABLE IF NOT EXISTS pdf_marks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     invoice_file_id INTEGER NOT NULL,

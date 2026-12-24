@@ -38,6 +38,7 @@ class BridgeSubprocessTests(unittest.TestCase):
         import json
         import shutil
         import sqlite3
+        from contextlib import closing
         import subprocess
         import tarfile
         import tempfile
@@ -97,7 +98,7 @@ class BridgeSubprocessTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 return result.stdout + result.stderr if include_stderr else result.stdout
             run([str(install / "app.py"), "--init-db"])
-            with sqlite3.connect(data / "app.db") as connection:
+            with closing(sqlite3.connect(data / "app.db")) as connection:
                 connection.execute("CREATE TABLE synthetic_ledger(value TEXT)")
                 connection.execute("INSERT INTO synthetic_ledger VALUES ('preserved')")
                 connection.commit()
@@ -125,7 +126,7 @@ print(json.dumps(urls))
             broken_data = temporary / "incomplete-data"
             broken_data.mkdir()
             shutil.copy2(data / "app.db", broken_data / "app.db")
-            with sqlite3.connect(broken_data / "app.db") as connection:
+            with closing(sqlite3.connect(broken_data / "app.db")) as connection:
                 connection.execute("DROP TABLE app_settings")
                 connection.commit()
             before = hashlib.sha256((data / "app.db").read_bytes()).hexdigest()
@@ -158,7 +159,7 @@ print(json.dumps(urls))
             self.assertEqual((active["version"], active["sequence"]), ("9.9.2", 902))
             for name, expected in fixed_hashes.items():
                 self.assertEqual(hashlib.sha256((install / name).read_bytes()).hexdigest(), expected)
-            with sqlite3.connect(data / "app.db") as connection:
+            with closing(sqlite3.connect(data / "app.db")) as connection:
                 self.assertEqual(connection.execute("SELECT value FROM synthetic_ledger").fetchone(), ("preserved",))
             self.assertEqual(settings.read_bytes(), b'{"preserve":true}')
             self.assertEqual(len(list((data / "backups").glob("*.db"))), 2)

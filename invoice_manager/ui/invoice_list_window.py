@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import datetime
 from tkinter import messagebox, ttk
 
+from invoice_manager.db import atomic_transaction
 from invoice_manager.repositories import (
     delete_invoices,
     get_app_setting,
@@ -90,11 +91,7 @@ class InvoiceListWindow(tk.Toplevel):
 
         self.memo_var = tk.StringVar()
         self.summary_var = tk.StringVar(value="表示件数: 0件    請求金額合計: 0")
-        self.load_project_options()
-        self.restore_project_selection()
-        self.load_vendor_options()
-        self.load_month_options()
-        self.load_invoice_date_options()
+        self._load_filter_options()
 
         self._build_filters()
         self._build_tree()
@@ -219,14 +216,19 @@ class InvoiceListWindow(tk.Toplevel):
         for date_text in list_invoice_dates(active_projects_only=True, project_id=project_id):
             self.invoice_date_options[format_invoice_date(date_text)] = date_text
 
+    def _load_filter_options(self) -> None:
+        # Share one short-lived connection across the five startup queries.
+        with atomic_transaction():
+            self.load_project_options()
+            if self.selected_project_var.get() not in self.project_options:
+                self.selected_project_var.set("すべて")
+            self.restore_project_selection()
+            self.load_vendor_options()
+            self.load_month_options()
+            self.load_invoice_date_options()
+
     def reload_filter_options(self) -> None:
-        self.load_project_options()
-        if self.selected_project_var.get() not in self.project_options:
-            self.selected_project_var.set("すべて")
-        self.restore_project_selection()
-        self.load_vendor_options()
-        self.load_month_options()
-        self.load_invoice_date_options()
+        self._load_filter_options()
 
         option_widgets = [
             (self.project_combo, self.selected_project_var, self.project_options),

@@ -8,6 +8,29 @@ from invoice_manager.services.digital_billder_download import DownloadError, exp
 
 
 class ExportSessionTests(unittest.TestCase):
+    def test_login_with_and_without_next(self):
+        from invoice_manager.services import digital_billder_download as download
+        for two_steps in (False, True):
+            with self.subTest(two_steps=two_steps):
+                page = MagicMock(url=download.APPLICATIONS_URL)
+                fields = {name: MagicMock() for name in (
+                    "#signin-input-mail_address", "#signin-input-password",
+                    "#signin-button-login", "#signin-button-next")}
+                page.locator.side_effect = lambda name: fields.get(name, MagicMock())
+                fields["#signin-button-next"].is_visible.return_value = two_steps
+                download._sign_in(page, "demo", "test")
+                self.assertEqual(fields["#signin-button-next"].click.call_count, int(two_steps))
+                fields["#signin-input-password"].fill.assert_called_once_with("test")
+                fields["#signin-button-login"].click.assert_called_once()
+
+    def test_external_redirect_never_gets_password(self):
+        from invoice_manager.services import digital_billder_download as download
+        page = MagicMock(url=download.APPLICATIONS_URL)
+        page.locator.return_value.click.side_effect = lambda: setattr(page, "url", "https://example.org/")
+        with self.assertRaisesRegex(DownloadError, "SSO"):
+            download._sign_in(page, "demo", "test")
+        page.locator.return_value.fill.assert_called_once_with("demo")
+
     def test_missing_login_settings_is_a_safe_download_error(self):
         with patch(
             "invoice_manager.services.digital_billder_download.load_credentials",
@@ -24,6 +47,7 @@ class ExportSessionTests(unittest.TestCase):
             with self.subTest(chosen=chosen):
                 browser = MagicMock()
                 page = browser.new_context.return_value.new_page.return_value
+                page.url = download.APPLICATIONS_URL
                 expectation = MagicMock()
                 with patch.object(download, "load_credentials", return_value=("fictional", "fictional")), patch(
                     "playwright.sync_api.sync_playwright", return_value=nullcontext(object()),

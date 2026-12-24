@@ -6,6 +6,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlsplit
 
 from invoice_manager.services.browser_runtime import BrowserRuntimeError, launch_browser
 from invoice_manager.services.digital_billder_credentials import load_credentials
@@ -17,6 +18,35 @@ CSV_FORMAT = "デフォルトのフォーマット"
 
 class DownloadError(RuntimeError):
     pass
+
+
+def _sign_in(page, email: str, password: str) -> None:
+    from playwright.sync_api import TimeoutError
+
+    def check_origin():
+        check_cancelled()
+        if urlsplit(page.url).netloc != urlsplit(APPLICATIONS_URL).netloc or not page.url.startswith("https://"):
+            raise DownloadError("別の認証画面に移動しました。会社のSSO設定を確認してください。")
+
+    try:
+        mail = page.locator("#signin-input-mail_address")
+        mail.wait_for(state="visible")
+        check_origin()
+        mail.fill(email)
+        page.locator("#signin-button-next:visible, #signin-input-password:visible").first.wait_for()
+        next_button = page.locator("#signin-button-next")
+        if next_button.is_visible():
+            check_origin()
+            next_button.click()
+        field = page.locator("#signin-input-password")
+        field.wait_for(state="visible")
+        check_origin()
+        field.fill(password)
+        check_origin()
+        page.locator("#signin-button-login").click()
+    except TimeoutError:
+        check_origin()
+        raise DownloadError("ログイン画面で入力欄またはボタンを確認できません。認証方式を確認してください。") from None
 
 
 def wait_for_network_idle(page, timeout: int = 30_000) -> None:
@@ -98,19 +128,22 @@ def export_session(progress: Callable[[str], None], *, archived_only: bool = Fal
                 progress("Digital Billderにログインしています…")
                 page.goto(APPLICATIONS_URL, wait_until="domcontentloaded")
                 check_cancelled()
-                page.locator("#signin-input-mail_address").fill(email)
-                check_cancelled()
-                page.locator("#signin-input-password").fill(password)
-                check_cancelled()
-                page.locator("#signin-button-login").click()
+                _sign_in(page, email, password)
+                progress("ログイン後の請求一覧を確認しています…")
                 try:
                     check_cancelled()
                     page.wait_for_url(APPLICATIONS_URL, timeout=timeout_ms)
+                except TimeoutError:
                     check_cancelled()
+                    if page.locator("#signin-button-next, #signin-button-login").first.is_visible():
+                        raise DownloadError("ログイン画面に留まっています。「ログイン設定」のメールアドレスとパスワードを確認してください。") from None
+                    raise DownloadError("ログイン後に請求一覧へ移動できません。追加認証や通信状態を確認してください。") from None
+                check_cancelled()
+                try:
                     expect(page.get_by_role("radio", name="すべて", exact=True)).to_be_visible(timeout=assertion_timeout_ms)
-                except (TimeoutError, AssertionError):
+                except AssertionError:
                     check_cancelled()
-                    raise DownloadError("ログインできません。ログイン情報、追加認証、通信状態を確認してください。") from None
+                    raise DownloadError("請求一覧の「すべて」が見つかりません。読込状況や画面変更を確認してください。") from None
                 progress("保管済みの請求を検索しています…" if archived_only else "破棄済みを除く請求を検索しています…")
                 # Each session starts with no saved browser profile / filters.
                 all_radio = page.get_by_role("radio", name="すべて", exact=True)

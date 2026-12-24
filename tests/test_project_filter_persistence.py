@@ -75,6 +75,7 @@ class ProjectFilterPersistenceTests(unittest.TestCase):
         window.date_from_combo = Mock()
         window.date_to_combo = Mock()
         window.load_project_options = Mock()
+        window._load_filter_options = lambda: invoice_list_window.InvoiceListWindow._load_filter_options(window)
         window.load_vendor_options = Mock()
         window.load_month_options = Mock()
         window.load_invoice_date_options = Mock()
@@ -83,7 +84,9 @@ class ProjectFilterPersistenceTests(unittest.TestCase):
         )
         window.refresh = Mock()
 
-        with patch.object(invoice_list_window, "get_app_setting", return_value="7"):
+        with patch.object(invoice_list_window, "get_app_setting", return_value="7"), patch.object(
+            invoice_list_window, "atomic_transaction"
+        ):
             invoice_list_window.InvoiceListWindow.reload_filter_options(window)
 
         self.assertEqual(window.selected_project_var.get(), "P001｜工事A")

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import csv
 import json
-from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -53,10 +52,14 @@ def remember_candidates(rows: list[InvoiceCsvRow]) -> None:
     with db.get_connection() as conn:
         # Existing local invoices (including older manual imports) are already known.
         existing = {r[0] for r in conn.execute("SELECT external_id FROM invoices")}
-        conn.execute("UPDATE digital_billder_seen SET is_available=0")
-        for row in rows:
-            state = "imported" if row.external_id in existing else "pending"
-            conn.execute("""
+        conn.execute("UPDATE digital_billder_seen SET is_available=0 WHERE is_available=1")
+        # Serialize the flat row immediately. Its raw_data dictionary needs no deep copy.
+        records = (
+            (row.external_id, "imported" if row.external_id in existing else "pending",
+             json.dumps(vars(row), ensure_ascii=False), now, now)
+            for row in rows
+        )
+        conn.executemany("""
                 INSERT INTO digital_billder_seen
                     (external_id, state, row_json, first_seen_at, updated_at)
                 VALUES (?, ?, ?, ?, ?)
@@ -64,7 +67,7 @@ def remember_candidates(rows: list[InvoiceCsvRow]) -> None:
                     row_json=excluded.row_json, updated_at=excluded.updated_at, is_available=1,
                     state=CASE WHEN excluded.state='imported' THEN 'imported'
                                ELSE digital_billder_seen.state END
-            """, (row.external_id, state, json.dumps(asdict(row), ensure_ascii=False), now, now))
+            """, records)
 
 
 def list_candidates(state: str = "pending") -> list[InvoiceCsvRow]:
