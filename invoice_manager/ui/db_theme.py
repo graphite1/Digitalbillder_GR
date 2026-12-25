@@ -1,4 +1,4 @@
-"""Shared workspace chrome for デジビルGR. Keep native controls in other dialogs."""
+"""Shared workspace chrome for CivilCore DB. Keep native controls in other dialogs."""
 import tkinter as tk
 from tkinter import ttk
 
@@ -11,18 +11,18 @@ BOLD = (*FACE, "bold")
 
 
 def _logo(master):
-    # Custom DB monogram, with a folded document corner.
-    image = tk.PhotoImage(master=master, width=36, height=36)
-    image.put(BLUE, to=(0, 0, 36, 36))
-    for y in range(8):
-        image.put(LIGHT, to=(28 + y, 0, 36, y + 1))
-    for x, glyph in ((4, ("111110", "110011", "110011", "110011", "110011", "110011", "111110")),
-                     (19, ("111110", "110011", "110011", "111110", "110011", "110011", "111110"))):
-        for y, line in enumerate(glyph):
-            for j, pixel in enumerate(line):
-                if pixel == "1":
-                    image.put("white", to=(x+j*2, 8+y*3, x+j*2+2, 11+y*3))
-    return image
+    from PIL import Image, ImageDraw, ImageTk
+
+    mark = Image.new("RGBA", (240, 240))
+    draw = ImageDraw.Draw(mark)
+    clear = (0, 0, 0, 0)
+    draw.polygon([(5, 37), (80, 37), (125, 120), (80, 203), (5, 203)], "#F0EFED")
+    draw.polygon([(39, 71), (60, 71), (87, 120), (60, 169), (39, 169)], clear)
+    draw.polygon([(96, 37), (209, 37), (236, 84), (215, 120), (236, 156),
+                  (209, 203), (96, 203), (142, 120)], "#52A6FF")
+    draw.polygon([(150, 70), (189, 70), (199, 87), (190, 103), (168, 103)], clear)
+    draw.polygon([(168, 137), (190, 137), (199, 153), (189, 170), (150, 170)], clear)
+    return ImageTk.PhotoImage(mark.resize((40, 40), Image.Resampling.LANCZOS), master=master)
 
 
 def header(window, title):
@@ -54,8 +54,10 @@ def header(window, title):
     bar.logo = _logo(window)
     window.iconphoto(False, bar.logo)
     tk.Label(bar, image=bar.logo, bg=NAVY, bd=0).pack(side="left")
-    tk.Label(bar, text="デジビルGR", bg=NAVY, fg="white",
-             font=("Yu Gothic UI", 13, "bold")).pack(side="left", padx=(9, 15))
+    tk.Label(bar, text="CivilCore", bg=NAVY, fg="#F0EFED",
+             font=("Segoe UI", 12, "bold")).pack(side="left", padx=(6, 0))
+    tk.Label(bar, text="DB", bg=NAVY, fg="#52A6FF",
+             font=("Segoe UI", 12, "bold")).pack(side="left", padx=(3, 15))
     tk.Frame(bar, width=1, height=21, bg="#49627F").pack(side="left")
     tk.Label(bar, text=title, bg=NAVY, fg=LIGHT,
              font=("Yu Gothic UI", 11, "bold")).pack(side="left", padx=14)

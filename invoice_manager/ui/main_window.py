@@ -58,7 +58,7 @@ class MainWindow:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         from invoice_manager.ui import db_theme
-        root.title("デジビルGR  |  管理メニュー")
+        root.title("CivilCore DB  |  管理メニュー")
         db_theme.header(root, "管理メニュー")
         root.geometry("880x330")
         root.minsize(760, 320)

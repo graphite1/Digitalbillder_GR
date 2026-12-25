@@ -33,7 +33,7 @@ def credential_save_error(error: Exception) -> str:
 class DigitalBillderSyncWindow(tk.Toplevel):
     def __init__(self, master, on_close=None):
         super().__init__(master)
-        self.title("デジビルGR  |  新着取込")
+        self.title("CivilCore DB  |  新着取込")
         header = db_theme.header(self, "新着取込")
         self.geometry("1100x660")
         self.minsize(820, 440)
@@ -198,7 +198,7 @@ class DigitalBillderSyncWindow(tk.Toplevel):
             return
         filename = filedialog.asksaveasfilename(
             parent=self, title="PDFのみ保存（台帳登録なし）", defaultextension=".zip",
-            initialfile=f"デジビルGR_請求書{len(ids)}件.zip", filetypes=[("ZIP", "*.zip")])
+            initialfile=f"CivilCore DB_請求書{len(ids)}件.zip", filetypes=[("ZIP", "*.zip")])
         if not filename:
             return
         target = Path(filename)
