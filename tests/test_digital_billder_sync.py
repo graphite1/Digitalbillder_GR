@@ -51,13 +51,29 @@ class DigitalBillderSyncTests(unittest.TestCase):
                 archive.writestr(f"invoices/{row.external_id}/invoice.pdf", b"%PDF-1.4\n%%EOF\n")
         return path
 
-    def run_import(self, ids):
+    def run_import(self, ids, destination=None):
         with (
             patch.object(sync, "export_session", return_value=nullcontext(object())),
             patch.object(sync, "download_csv", side_effect=self.fake_csv),
               patch.object(sync, "download_selected_zip", side_effect=self.fake_zip),
         ):
+            if destination is not None:
+                return sync.save_selected_pdfs(ids, destination)
             return sync.import_selected(ids)
+
+    def test_pdf_only_keeps_ledger_and_pending_state_and_never_overwrites(self):
+        sync.remember_candidates(self.rows)
+        before = db.DB_PATH.read_bytes()
+        target = self.root / "only.zip"
+        self.assertEqual(self.run_import({"one"}, target), 1)
+        with ZipFile(target) as archive:
+            self.assertEqual(archive.namelist(), ["invoices/one/invoice.pdf"])
+        self.assertEqual(self.candidate_ids(), {"one", "two"})
+        self.assertEqual(db.DB_PATH.read_bytes(), before)
+        original = target.read_bytes()
+        with self.assertRaises(ValueError):
+            self.run_import({"two"}, target)
+        self.assertEqual(target.read_bytes(), original)
 
     def test_exclusion_persists_after_refresh_and_can_be_restored(self):
         sync.remember_candidates(self.rows)

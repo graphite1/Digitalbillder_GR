@@ -46,7 +46,7 @@ class SelectedInvoiceDownloadTests(unittest.TestCase):
                 archive.writestr(archive_name, content)
         return path
 
-    def fake_page(self, page_sizes, *, delayed_sizes=None, header_delay=0):
+    def fake_page(self, page_sizes, *, delayed_sizes=None, header_delay=0, arrow_only=False):
         class Box:
             def __init__(self, page, index):
                 self.page, self.index = page, index
@@ -93,6 +93,12 @@ class SelectedInvoiceDownloadTests(unittest.TestCase):
         class Next:
             def __init__(self, page):
                 self.page = page
+
+            def count(self):
+                return 1
+
+            def is_visible(self):
+                return True
 
             def is_enabled(self):
                 return self.page.page_index + 1 < len(self.page.states)
@@ -144,7 +150,12 @@ class SelectedInvoiceDownloadTests(unittest.TestCase):
                 raise AssertionError(selector)
 
             def get_by_role(self, role, name=None, exact=False):
-                self.assertEqual((role, name, exact), ("button", ">", True))
+                if arrow_only:
+                    if name == str(self.page_index + 2):
+                        return SimpleNamespace(count=lambda: 0)
+                    self.assertEqual((role, name, exact), ("button", ">", True))
+                    return Next(self)
+                self.assertEqual((role, name, exact), ("button", str(self.page_index + 2), True))
                 return Next(self)
 
             def wait_for_timeout(self, _milliseconds):
@@ -155,9 +166,9 @@ class SelectedInvoiceDownloadTests(unittest.TestCase):
     def test_checkbox_selector_excludes_hidden_switches(self):
         self.assertEqual(selected.BOXES, '.chakra-table__container input.chakra-checkbox__input[type=checkbox]')
 
-    def run_two_page_download(self, selected_ids):
+    def run_two_page_download(self, selected_ids, *, arrow_only=False):
         rows = [row("first")] + [row(f"filler-{index}") for index in range(1, 50)] + [row("second")]
-        page = self.fake_page([51, 2])
+        page = self.fake_page([51, 2], arrow_only=arrow_only)
         destination = self.root / "selected.zip"
         downloads = []
 
@@ -171,6 +182,10 @@ class SelectedInvoiceDownloadTests(unittest.TestCase):
              patch.object(selected, "wait_for_network_idle"):
             selected.download_selected_zip(page, destination, rows, selected_ids)
         return downloads, destination
+
+    def test_arrow_fallback_without_numbered_page(self):
+        downloads, _ = self.run_two_page_download({"second"}, arrow_only=True)
+        self.assertEqual(downloads, [["second"]])
 
     def test_two_page_selection_uses_exact_csv_order_and_accepts_query_url(self):
         downloads, destination = self.run_two_page_download({"first", "second"})

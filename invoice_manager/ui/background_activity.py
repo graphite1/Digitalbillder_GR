@@ -245,6 +245,12 @@ class ActivityPanel(ttk.Frame):
             except tk.TclError:
                 pass
         self.open_button.configure(state="normal" if owner_exists else "disabled")
+        # Reclaim vertical space when the shared panel has no activity.
+        for widget in (self.message_label, self.open_button, self.cancel_button):
+            if item is None and widget.winfo_manager():
+                widget.grid_remove()
+            elif item is not None and not widget.winfo_manager():
+                widget.grid()
         cancellable = running and item.cancellation is not None and item.cancellation.can_cancel
         saving = running and item.cancellation is not None and not item.cancellation.can_cancel and not item.cancel_requested
         self.cancel_button.configure(

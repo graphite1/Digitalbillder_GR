@@ -10,6 +10,7 @@ from datetime import datetime
 from tkinter import messagebox, ttk
 
 from invoice_manager.db import atomic_transaction
+from invoice_manager.ui import db_theme
 from invoice_manager.repositories import (
     delete_invoices,
     get_app_setting,
@@ -58,7 +59,7 @@ class InvoiceListWindow(tk.Toplevel):
         open_hub: Callable[[tk.Toplevel], None] | None = None,
     ) -> None:
         super().__init__(master)
-        self.title("請求一覧【開発本体】" if os.environ.get("DIGITALBUILDER_DEVELOPMENT") == "1" else "請求一覧")
+        self.title("デジビルGR  |  請求一覧" + ("【開発本体】" if os.environ.get("DIGITALBUILDER_DEVELOPMENT") == "1" else ""))
         self.geometry("1440x840")
         self.minsize(1100, 740)
         self.on_close = on_close
@@ -101,15 +102,14 @@ class InvoiceListWindow(tk.Toplevel):
         self.refresh()
 
     def _build_filters(self) -> None:
-        header = ttk.Frame(self, padding=(14, 10))
-        header.pack(fill=tk.X)
-        ttk.Label(header, text="請求一覧", font=("", 16, "bold")).pack(side=tk.LEFT)
-        ttk.Label(header, textvariable=self.summary_var, padding=(20, 0)).pack(side=tk.LEFT)
+        header = db_theme.header(self, "請求一覧")
+        tk.Label(header, textvariable=self.summary_var, bg=db_theme.NAVY, fg="white",
+                 font=db_theme.BOLD).pack(side=tk.LEFT, padx=8)
         if self.open_hub_callback is not None:
-            ttk.Button(header, text="管理メニュー", command=self.open_hub).pack(side=tk.RIGHT)
-        ttk.Button(header, text="一覧を再表示", command=self.reload_filter_options).pack(side=tk.RIGHT, padx=8)
+            ttk.Button(header, text="管理メニュー", style="Primary.DB.TButton", command=self.open_hub).pack(side=tk.RIGHT)
+        ttk.Button(header, text="一覧を再表示", style="DB.TButton", command=self.reload_filter_options).pack(side=tk.RIGHT, padx=8)
 
-        frame = ttk.LabelFrame(self, text="絞り込み・表示", padding=(10, 8))
+        frame = ttk.LabelFrame(self, text="絞り込み・表示", style="DB.TLabelframe", padding=(10, 6))
         frame.pack(fill=tk.X, padx=12)
         frame.columnconfigure(1, weight=3)
         frame.columnconfigure(5, weight=2)
@@ -253,12 +253,12 @@ class InvoiceListWindow(tk.Toplevel):
                    "contact_name": "担当者", "email": "メール", "phone": "電話"}
         self.content_panes = ttk.Panedwindow(self, orient=tk.HORIZONTAL)
         self.content_panes.pack(fill=tk.BOTH, expand=True, padx=12, pady=10)
-        tree_frame = ttk.Frame(self.content_panes)
+        # Keep the full set of scrollable columns from squeezing the action pane.
+        tree_frame = ttk.Frame(self.content_panes, width=760, height=420)
+        tree_frame.grid_propagate(False)
         self.sidebar = ttk.Frame(self.content_panes, padding=(12, 0, 0, 0), width=300)
         self.content_panes.add(tree_frame, weight=4)
-        self.content_panes.add(self.sidebar, weight=1)
-        style = ttk.Style(self)
-        style.configure("InvoiceList.Treeview", rowheight=38)
+        self.content_panes.add(self.sidebar, weight=0)
         self.tree = ttk.Treeview(tree_frame, columns=columns, show="headings", selectmode="extended",
                                   style="InvoiceList.Treeview",
                                   displaycolumns=self.load_display_columns())
@@ -273,7 +273,7 @@ class InvoiceListWindow(tk.Toplevel):
             self.tree.column(column, width=widths.get(column, 120), minwidth=50,
                              anchor=tk.E if column in ("total_amount", "file_count") else tk.W)
         self.tree.tag_configure("month_white", background="#ffffff")
-        self.tree.tag_configure("month_gray", background="#eeeeee")
+        self.tree.tag_configure("month_gray", background="#EBF0F5")
         self.tree.grid(row=0, column=0, sticky=tk.NSEW)
         y_scrollbar.grid(row=0, column=1, sticky=tk.NS)
         x_scrollbar.grid(row=1, column=0, sticky=tk.EW)
@@ -289,7 +289,7 @@ class InvoiceListWindow(tk.Toplevel):
         self.tree.bind("<Shift-MouseWheel>", self.on_tree_shift_mousewheel)
 
     def _build_actions(self) -> None:
-        self.action_tabs = ttk.Notebook(self.sidebar)
+        self.action_tabs = ttk.Notebook(self.sidebar, style="DB.TNotebook")
         self.action_tabs.pack(fill=tk.BOTH, expand=True)
         frame = ttk.Frame(self.action_tabs, padding=10)
         self.action_tabs.add(frame, text="通常操作")
@@ -311,10 +311,10 @@ class InvoiceListWindow(tk.Toplevel):
 
         self.selected_info_var.trace_add("write", update_selected_info)
         update_selected_info()
-        self.detail_button = ttk.Button(frame, text="請求詳細・工種振分を開く",
+        self.detail_button = ttk.Button(frame, text="請求詳細・工種振分を開く", style="Primary.DB.TButton",
                                         command=self.open_detail, state=tk.DISABLED)
         self.detail_button.pack(fill=tk.X, pady=3)
-        self.pdf_button = ttk.Button(frame, text="添付PDFを開く", command=self.open_first_pdf, state=tk.DISABLED)
+        self.pdf_button = ttk.Button(frame, text="添付PDFを開く", style="Menu.DB.TButton", command=self.open_first_pdf, state=tk.DISABLED)
         self.pdf_button.pack(fill=tk.X, pady=3)
         self.billing_month_button = ttk.Button(frame, text="選択した請求の請求月を変更",
                                                command=self.change_billing_month, state=tk.DISABLED)

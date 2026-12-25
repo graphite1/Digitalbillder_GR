@@ -57,19 +57,17 @@ def run_app() -> int:
 class MainWindow:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        root.title("請求書管理")
-        root.geometry("880x480")
-        root.minsize(760, 420)
+        from invoice_manager.ui import db_theme
+        root.title("デジビルGR  |  管理メニュー")
+        db_theme.header(root, "管理メニュー")
+        root.geometry("880x330")
+        root.minsize(760, 320)
         root.protocol("WM_DELETE_WINDOW", self.close_window)
 
         frame = ttk.Frame(root, padding=(18, 14))
         frame.pack(fill=tk.BOTH, expand=True)
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(1, weight=1)
-
-        ttk.Label(frame, text="請求書管理", font=("TkDefaultFont", 15, "bold")).grid(
-            row=0, column=0, sticky=tk.W, pady=(0, 12)
-        )
 
         groups = (
             (
@@ -101,11 +99,12 @@ class MainWindow:
         groups_frame.grid(row=1, column=0, sticky="nsew")
         for column, (title, buttons) in enumerate(groups):
             groups_frame.columnconfigure(column, weight=1)
-            group = ttk.LabelFrame(groups_frame, text=title, padding=(10, 8))
+            group = ttk.LabelFrame(groups_frame, text=title, style="DB.TLabelframe", padding=(10, 8))
             group.grid(row=0, column=column, sticky="nsew", padx=(0 if column == 0 else 6, 0 if column == len(groups) - 1 else 6))
             group.columnconfigure(0, weight=1)
             for row, (label, command) in enumerate(buttons):
-                ttk.Button(group, text=label, command=command).grid(
+                ttk.Button(group, text=label, command=command,
+                           style="Primary.DB.TButton" if command == self.open_digital_billder_sync else "Menu.DB.TButton").grid(
                     row=row, column=0, sticky="ew", pady=4
                 )
 

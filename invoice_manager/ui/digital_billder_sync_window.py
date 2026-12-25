@@ -3,7 +3,9 @@ from __future__ import annotations
 import queue
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+from invoice_manager.ui import db_theme
 
 from invoice_manager.repositories import get_app_setting
 from invoice_manager.ui.background_activity import BackgroundActivity, ActivityPanel
@@ -18,7 +20,7 @@ from invoice_manager.services.digital_billder_credentials import (
     save_credentials,
 )
 from invoice_manager.services.digital_billder_sync import (
-    fetch_candidates, import_selected, list_candidates, set_excluded,
+    fetch_candidates, import_selected, list_candidates, set_excluded, save_selected_pdfs,
 )
 
 
@@ -31,7 +33,8 @@ def credential_save_error(error: Exception) -> str:
 class DigitalBillderSyncWindow(tk.Toplevel):
     def __init__(self, master, on_close=None):
         super().__init__(master)
-        self.title("Digital Billder 新着取込")
+        self.title("デジビルGR  |  新着取込")
+        header = db_theme.header(self, "新着取込")
         self.geometry("1100x660")
         self.minsize(820, 440)
         if master.state() != "withdrawn":
@@ -44,23 +47,27 @@ class DigitalBillderSyncWindow(tk.Toplevel):
         self.show_excluded = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value="新着確認で一覧を取得し、取り込む請求を選んでください。")
         self.buttons = []
-        bar = ttk.Frame(self, padding=12)
+        bar = ttk.Frame(self, padding=(12, 8))
         bar.pack(fill=tk.X)
         for label, command in [
             ("新着確認", self.fetch), ("ログイン設定", self.credentials),
             ("全選択", self.select_all), ("選択を取込", self.import_rows),
             ("選択を除外", self.exclude), ("選択の除外解除", self.restore),
+            ("PDFのみ保存", self.save_pdfs),
         ]:
-            button = ttk.Button(bar, text=label, command=command)
+            button = ttk.Button(header if command in (self.fetch, self.credentials) else bar,
+                                text=label, command=command,
+                                style="Primary.DB.TButton" if command in (self.fetch, self.import_rows)
+                                else "DB.TButton" if command == self.credentials else "Menu.DB.TButton")
             button.pack(side=tk.LEFT, padx=(0, 6))
             self.buttons.append(button)
         self.toggle = ttk.Checkbutton(bar, text="除外済みを表示", variable=self.show_excluded, command=self.refresh)
         self.toggle.pack(side=tk.LEFT)
-        ttk.Label(self, text="破棄済み・取込済み・除外済みは新着候補から外します。複数選択: Ctrl / Shift", padding=(12, 0)).pack(anchor=tk.W)
+        ttk.Label(self, text="「PDFのみ保存」は台帳に登録せず、選択した請求のPDFをZIPで保存します。複数選択は Ctrl / Shift", padding=(12, 0)).pack(anchor=tk.W)
         frame = ttk.Frame(self, padding=12)
         frame.pack(fill=tk.BOTH, expand=True)
         columns = ("date", "project", "vendor", "amount", "id")
-        self.tree = ttk.Treeview(frame, columns=columns, show="headings", selectmode="extended")
+        self.tree = ttk.Treeview(frame, columns=columns, show="headings", selectmode="extended", style="InvoiceList.Treeview")
         for key, title, width in [
             ("date", "請求日", 100), ("project", "工事名", 300),
             ("vendor", "取引先", 250), ("amount", "請求金額(税込)", 125), ("id", "請求書ID", 280),
@@ -76,7 +83,7 @@ class DigitalBillderSyncWindow(tk.Toplevel):
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
         ActivityPanel(self, activity=self.activity).pack(fill=tk.X, padx=12, before=frame)
-        ttk.Label(self, textvariable=self.status, padding=12, wraplength=1050).pack(fill=tk.X)
+        ttk.Label(self, textvariable=self.status, padding=(12, 5), wraplength=760).pack(fill=tk.X, before=frame)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.refresh()
         self.poll_id = self.after(150, self.poll)
@@ -101,6 +108,7 @@ class DigitalBillderSyncWindow(tk.Toplevel):
             self.buttons[3].configure(state=tk.DISABLED if self.show_excluded.get() else tk.NORMAL)
             self.buttons[4].configure(state=tk.DISABLED if self.show_excluded.get() else tk.NORMAL)
             self.buttons[5].configure(state=tk.NORMAL if self.show_excluded.get() else tk.DISABLED)
+            self.buttons[6].configure(state=tk.DISABLED if self.show_excluded.get() else tk.NORMAL)
 
     def select_all(self):
         self.tree.selection_set(self.tree.get_children())
@@ -182,6 +190,27 @@ class DigitalBillderSyncWindow(tk.Toplevel):
             return f"未確認: {count}件。必要な請求を選択して取り込むか、不要な請求を除外してください。"
 
         self.start(run, "新着確認を開始しています。ほかの画面も操作できます。")
+
+    def save_pdfs(self):
+        ids = set(self.tree.selection())
+        if not ids or self.show_excluded.get():
+            messagebox.showinfo("PDFのみ保存", "保存する請求を選択してください。", parent=self)
+            return
+        filename = filedialog.asksaveasfilename(
+            parent=self, title="PDFのみ保存（台帳登録なし）", defaultextension=".zip",
+            initialfile=f"デジビルGR_請求書{len(ids)}件.zip", filetypes=[("ZIP", "*.zip")])
+        if not filename:
+            return
+        target = Path(filename)
+        if target.exists() or target.suffix.lower() != ".zip":
+            messagebox.showwarning("PDFのみ保存", "新しいZIPファイル名を指定してください。", parent=self)
+            return
+
+        def run(progress):
+            count = save_selected_pdfs(ids, target, progress)
+            return f"請求{len(ids)}件・PDF{count}ファイルを保存しました（台帳登録なし）  {target.name}"
+
+        self.start(run, f"請求{len(ids)}件のPDFを確認しています…")
 
     def import_rows(self):
         ids = set(self.tree.selection())

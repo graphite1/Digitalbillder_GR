@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import shutil
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -122,6 +123,16 @@ def fetch_candidates(progress=lambda text: None) -> int:
 
 
 def import_selected(ids: set[str], progress=lambda text: None):
+    return _process_selected(ids, progress, None)
+
+
+def save_selected_pdfs(ids: set[str], destination: Path, progress=lambda text: None) -> int:
+    if destination.suffix.lower() != ".zip" or destination.exists():
+        raise ValueError("上書きはできません。新しいZIPファイル名を指定してください。")
+    return _process_selected(ids, progress, destination)
+
+
+def _process_selected(ids, progress, destination):
     check_cancelled()
     if not ids:
         raise ValueError("取り込む請求を選択してください。")
@@ -159,6 +170,25 @@ def import_selected(ids: set[str], progress=lambda text: None):
                 progress("選択した未取込請求のPDFを取得しています…")
                 zip_path = download_selected_zip(page, folder / "invoices.zip", current, ids, progress)
                 check_cancelled()
+            if destination is not None:
+                from invoice_manager.services.zip_reader import read_zip_index
+
+                index = read_zip_index(zip_path)
+                if set(index.pdf_by_id) != ids:
+                    raise ValueError("選択した請求とPDFが一致しないため保存を中止しました。")
+                count = sum(len(items) for items in index.pdf_by_id.values())
+                progress("確認済みのPDFをZIPに保存しています…")
+                check_cancelled()
+                begin_commit()
+                with zip_path.open("rb") as source, destination.open("xb") as target:
+                    try:
+                        shutil.copyfileobj(source, target)
+                        target.flush()
+                    except OSError:
+                        target.close()
+                        destination.unlink(missing_ok=True)
+                        raise
+                return count
             selected_csv = folder / "selected.csv"
             write_selected_csv(selected_csv, [current_by_id[i] for i in sorted(ids)])
             preview = preview_import(selected_csv, zip_path, "")

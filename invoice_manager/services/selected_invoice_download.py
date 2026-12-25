@@ -240,8 +240,12 @@ def download_selected_zip(page, destination: Path, rows, selected_ids: set[str],
                     _clear_page_selection(page, expected_rows)
                 # Capture text after clearing selection, then wait for expected new rows.
                 previous = page.locator(GRID).inner_text()
-                next_button = page.get_by_role('button', name='>', exact=True)
-                if not next_button.is_enabled():
+                # Prefer the numbered page seen in the current UI. Older pagers
+                # and collapsed ranges may only offer the next arrow.
+                next_button = page.get_by_role('button', name=str(offset // page_capacity + 2), exact=True)
+                if next_button.count() != 1 or not next_button.is_visible():
+                    next_button = page.get_by_role('button', name='>', exact=True)
+                if next_button.count() != 1 or not next_button.is_visible() or not next_button.is_enabled():
                     raise DownloadError('選択した請求のページが見つかりません。')
                 next_button.click()
                 wait_for_network_idle(page)
