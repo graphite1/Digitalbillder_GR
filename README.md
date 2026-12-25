@@ -18,12 +18,14 @@ Digital Billderを置き換えず、CSVとzip内PDF原本をローカルで保�
 今後の課題: [工種振分をWebへ転記し、最終提出・承認前で止める](docs/WEB_ALLOCATION_HANDOFF.md)
 （調査結果・実装手順を整理済み。Web更新機能は未実装。）
 
-将来実装方針: [MCP接続で追加請求をPDF内部情報・OCRから判断し、振分案を利用者の最終確認へ渡す](docs/MCP_INVOICE_ALLOCATION_PLAN.md)（方針決定済み・未実装）。
+**[Codexから保存済みの請求と原本を確認する](docs/MCP_READONLY.md)**　DigitalBuilderGRの読み取り専用MCPで、月別・工種別の振分、未処理、工事違い、添付明細を照会できます。
+
+[今後の振分案作成と確認の流れ](docs/MCP_INVOICE_ALLOCATION_PLAN.md)
 
 ## アプリ方針
 
 - Digital Billder側の登録状態、承認状態、支払状態は管理しません。
-- 現行の請求書振分は手動入力・履歴候補を基本とします。将来はMCP接続とPDF内部情報・OCRによるAI振分を追加し、利用者の最終確認へ引き継ぎます（上記方針参照・未実装）。
+- 現行の請求書振分は手動入力・履歴候補を基本とします。ローカルMCPは照会専用です。OCRや振分案の保存・反映は未実装です。
 - 新着取込ではDigital Billderにログインし、CSV・ZIPをダウンロードします。
 - CSVに含まれる請求情報と、zip内PDF原本をローカルで安全に扱います。
 - CSVの税込原本額を保持したまま、画面内の金額計算と振分入力は税抜を基本にします。
