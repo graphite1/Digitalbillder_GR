@@ -10,19 +10,25 @@ FACE = ("Yu Gothic UI", 10)
 BOLD = (*FACE, "bold")
 
 
-def _logo(master):
-    from PIL import Image, ImageDraw, ImageTk
+# CivilCore DB, approved B design. Coordinates use the 264 x 160 artwork grid.
+def render_mark(size):
+    from PIL import Image, ImageDraw
 
-    mark = Image.new("RGBA", (240, 240))
+    scale = max(2, (size * 4 + 263) // 264)
+    mark = Image.new("RGBA", (264 * scale, 264 * scale))
     draw = ImageDraw.Draw(mark)
+
+    def polygon(points, color):
+        draw.polygon([(x * scale, (y + 52) * scale) for x, y in points], color)
+
     clear = (0, 0, 0, 0)
-    draw.polygon([(5, 37), (80, 37), (125, 120), (80, 203), (5, 203)], "#F0EFED")
-    draw.polygon([(39, 71), (60, 71), (87, 120), (60, 169), (39, 169)], clear)
-    draw.polygon([(96, 37), (209, 37), (236, 84), (215, 120), (236, 156),
-                  (209, 203), (96, 203), (142, 120)], "#52A6FF")
-    draw.polygon([(150, 70), (189, 70), (199, 87), (190, 103), (168, 103)], clear)
-    draw.polygon([(168, 137), (190, 137), (199, 153), (189, 170), (150, 170)], clear)
-    return ImageTk.PhotoImage(mark.resize((40, 40), Image.Resampling.LANCZOS), master=master)
+    polygon([(0, 160), (54, 66), (92, 66), (56, 128), (86, 128), (122, 65),
+             (103, 32), (21, 32), (40, 0), (122, 0), (160, 65), (105, 160)], "#F0EFED")
+    polygon([(132, 0), (234, 0), (262, 48), (244, 80), (262, 112), (234, 160),
+             (115, 160), (170, 65)], "#52A6FF")
+    polygon([(187, 31), (206, 64), (216, 64), (226, 47), (217, 31)], clear)
+    polygon([(188, 96), (169, 129), (217, 129), (226, 113), (216, 96)], clear)
+    return mark.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def header(window, title):
@@ -51,8 +57,10 @@ def header(window, title):
     style.map("DB.TNotebook.Tab", foreground=[("selected", BLUE)])
     bar = tk.Frame(window, bg=NAVY, padx=12, pady=6)
     bar.pack(fill="x")
-    bar.logo = _logo(window)
-    window.iconphoto(False, bar.logo)
+    from PIL import ImageTk
+    bar.logo = ImageTk.PhotoImage(render_mark(40), master=window)
+    window.iconphoto(False, bar.logo, ImageTk.PhotoImage(render_mark(16), master=window),
+                     ImageTk.PhotoImage(render_mark(32), master=window))
     tk.Label(bar, image=bar.logo, bg=NAVY, bd=0).pack(side="left")
     tk.Label(bar, text="CivilCore", bg=NAVY, fg="#F0EFED",
              font=("Segoe UI", 12, "bold")).pack(side="left", padx=(6, 0))
